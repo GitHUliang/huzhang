@@ -1,4 +1,4 @@
-const CACHE_NAME = 'huzhang-v4';
+const CACHE_NAME = 'huzhang-v5';
 const ASSETS = [
   './index.html',
   './manifest.json',
