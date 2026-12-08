@@ -1,0 +1,774 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#333333">
+<link rel="manifest" href="manifest.json">
+<title>虎账记录簿</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: system-ui, -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif;
+    background: #f5f5f5;
+    color: #222;
+    font-size: 16px;
+    line-height: 1.5;
+  }
+  .wrap { max-width: 640px; margin: 0 auto; padding: 12px; }
+  header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; }
+  h1 { font-size: 20px; margin: 8px 0; }
+  h2 { font-size: 17px; margin: 0 0 10px; }
+  section { background: #fff; border: 1px solid #ccc; border-radius: 6px; padding: 12px; margin: 12px 0; }
+  input, select, button { font-size: 16px; font-family: inherit; }
+  input[type=number], input[type=text], input[type=date] {
+    width: 100%; padding: 10px; border: 1px solid #999; border-radius: 4px; margin: 4px 0; min-height: 44px; background: #fff; color: #222;
+  }
+  input[readonly] { background: #f0f0f0; color: #555; }
+  button {
+    min-height: 44px; padding: 10px 14px; border: 1px solid #666; border-radius: 4px; background: #eee; cursor: pointer;
+  }
+  button:active { background: #ddd; }
+  button.mini { min-height: 36px; padding: 6px 10px; font-size: 14px; margin: 4px 4px 4px 0; }
+  button.danger { border-color: #a33; color: #a33; }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  .row { display: flex; align-items: flex-start; gap: 8px; margin: 8px 0; }
+  .chk { flex: 0 0 auto; padding-top: 10px; }
+  .exp-main { flex: 1; min-width: 0; }
+  .exp-name { font-weight: 600; }
+  .exp-meta { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .exp-meta input { width: 110px; min-width: 0; margin: 0; }
+  .lockbtn { min-height: 36px; width: 44px; padding: 4px; flex: 0 0 auto; }
+  #platformBar { display: flex; gap: 8px; flex-wrap: wrap; }
+  #platformBar button { flex: 1; min-width: 90px; }
+  #platformBar button.active { background: #333; color: #fff; border-color: #333; }
+  .ai-box { border: 1px dashed #999; border-radius: 4px; padding: 8px; margin: 6px 0; background: #fafafa; }
+  .ai-row { flex-wrap: wrap; }
+  .ai-input { width: auto; flex: 1; min-width: 120px; min-height: 40px; margin: 2px; }
+  .ai-input.narrow { width: 90px; flex: 0 0 90px; }
+  #btnClose, #btnExport { width: 100%; background: #333; color: #fff; border-color: #333; margin-top: 8px; }
+  .calc-line { margin: 6px 0; }
+  .big { font-size: 18px; font-weight: 700; }
+  .red { color: #c00; }
+  .green { color: #080; }
+  #testBanner { background: #c00; color: #fff; padding: 10px; border-radius: 4px; text-align: center; font-weight: 700; width: 100%; }
+  .hist-card { border: 1px solid #ccc; border-radius: 6px; padding: 10px; margin: 8px 0; background: #fafafa; word-break: break-all; }
+  .hist-card.voided { opacity: .5; background: #eee; }
+  .hist-date { font-weight: 700; margin-bottom: 4px; }
+  .voidtag { background: #999; color: #fff; font-size: 12px; padding: 2px 6px; border-radius: 3px; margin-left: 6px; }
+  .toast {
+    position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%);
+    background: #333; color: #fff; padding: 10px 16px; border-radius: 6px; display: none; max-width: 90%; z-index: 99;
+  }
+  .toast.show { display: block; }
+  .toast.danger { background: #c00; }
+  .field-label { display: block; margin-top: 8px; font-weight: 600; }
+  .repay-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 6px; }
+  .repay-row input { flex: 1; width: auto; margin: 0; }
+  #btnRepay { width: auto; margin: 0; flex: 0 0 auto; }
+  .lock-line { display: flex; align-items: center; gap: 8px; }
+  .lock-line input { flex: 1; margin: 0; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>虎账记录簿</h1>
+    <label class="inline"><input type="checkbox" id="testModeToggle" style="width:auto;min-height:auto;margin:0;"> 测试模式</label>
+    <div id="testBanner" hidden>测试模式——所有改动不落账</div>
+  </header>
+
+  <!-- ① 每日猎记 -->
+  <section>
+    <h2>① 每日猎记（不点日结＝草稿，不进账）</h2>
+    <div id="platformBar">
+      <button type="button" data-action="platform" data-name="梅花鹿（美团众包）">梅花鹿（美团众包）</button>
+      <button type="button" data-action="platform" data-name="马鹿（饿了么）">马鹿（饿了么）</button>
+      <button type="button" data-action="platform" data-name="白尾鹿（京东）">白尾鹿（京东）</button>
+    </div>
+    <label class="field-label" for="inputOrders">今日单数</label>
+    <input type="number" id="inputOrders" min="0" step="1" inputmode="numeric">
+    <label class="field-label" for="inputFirst">首单时间（如 21:15）</label>
+    <input type="text" id="inputFirst" inputmode="numeric">
+    <label class="field-label" for="inputLast">末单时间（如 22:52）</label>
+    <input type="text" id="inputLast" inputmode="numeric">
+    <label class="field-label" for="inputInsurance">保险单号</label>
+    <input type="text" id="inputInsurance" inputmode="numeric">
+    <label class="field-label">日结日期（带锁，解锁可补录）</label>
+    <div class="lock-line">
+      <input type="date" id="inputDate" data-field="hunt-date" data-locktarget="hunt-date" data-locked="1" readonly>
+      <button type="button" class="lockbtn" data-action="lock" data-lockid="hunt-date">🔒</button>
+    </div>
+    <button type="button" id="btnClose" data-action="daily-close">【日结】归档进历史流水</button>
+  </section>
+
+  <!-- ② 开销清单 -->
+  <section>
+    <h2>② 开销清单（勾选才计入，月额÷30 摊日）</h2>
+    <div id="expenseList"></div>
+    <div class="calc-line big">今日勾选消耗合计：<span id="costTotal">0</span> 元/天</div>
+  </section>
+
+  <!-- ③ 自动算出 -->
+  <section>
+    <h2>③ 自动算出（禁止手填）</h2>
+    <div class="calc-line">今日肉量：<span id="calcMeat" class="big">0</span> 元（今日单数 × 每只肉量）</div>
+    <div class="calc-line">今日盈亏：<span id="calcProfit" class="big">0</span> 元（肉量 − 勾选消耗）</div>
+    <div class="calc-line">保本需跑：约 <span id="calcBreakeven">0</span> 只/天（向上取整）</div>
+
+    <label class="field-label">每只肉量（带锁）</label>
+    <div class="lock-line">
+      <input type="number" id="inputPerMeat" min="0" step="0.1" data-field="permeat" data-locktarget="permeat" data-locked="1" readonly value="4">
+      <button type="button" class="lockbtn" data-action="lock" data-lockid="permeat">🔒</button>
+    </div>
+
+    <label class="field-label">生存资金（带锁，随时可改）</label>
+    <div class="lock-line">
+      <input type="number" id="inputSurvival" min="0" step="0.1" data-field="survival" data-locktarget="survival" data-locked="1" readonly value="0">
+      <button type="button" class="lockbtn" data-action="lock" data-lockid="survival">🔒</button>
+    </div>
+    <div class="calc-line">生存窗口：还能撑 <span id="calcWindow">—</span> 天（向下取整）</div>
+
+    <label class="field-label">债务总欠（带锁）</label>
+    <div class="lock-line">
+      <input type="number" id="inputDebt" min="0" step="0.1" data-field="debt" data-locktarget="debt" data-locked="1" readonly value="1214">
+      <button type="button" class="lockbtn" data-action="lock" data-lockid="debt">🔒</button>
+    </div>
+    <div class="calc-line">已还 <span id="debtRepaid">0</span> 元 ／ 剩 <span id="debtRemain">1214</span> 元</div>
+    <div class="repay-row">
+      <input type="number" id="repayInput" min="0" step="0.1" placeholder="填还款数，点还了一点">
+      <button type="button" id="btnRepay" data-action="repay">还了一点</button>
+    </div>
+
+    <div class="calc-line" style="margin-top:10px;">累计：出猎 <span id="cumDays">0</span> 天 ／ <span id="cumOrders">0</span> 单 ／ 肉量 <span id="cumMeat">0</span> 元</div>
+  </section>
+
+  <!-- ④ 历史流水 + 导出 -->
+  <section>
+    <h2>④ 历史流水</h2>
+    <button type="button" id="btnExport" data-action="export">【一键存档导出 txt】</button>
+    <div id="historyList" style="margin-top:10px;"></div>
+  </section>
+</div>
+
+<div id="toast" class="toast"></div>
+
+<script>
+'use strict';
+
+/* ========== 常量与默认值 ========== */
+const PREFIX = 'huzhang_';
+const KEYS = {
+  records: PREFIX + 'records',
+  expenses: PREFIX + 'expenses',
+  aiItems: PREFIX + 'ai_items',
+  settings: PREFIX + 'settings',
+};
+
+const PLATFORMS = ['梅花鹿（美团众包）', '马鹿（饿了么）', '白尾鹿（京东）'];
+
+function defaultExpenses() {
+  return [
+    { id: 1, name: '吃饭（含调料，不单列）', cycle: 'day',   amount: 24,  checked: true },
+    { id: 2, name: '电池租金',             cycle: 'day',   amount: 9,   checked: true },
+    { id: 3, name: '房租',                 cycle: 'month', amount: 450, checked: false },
+    { id: 4, name: '电费',                 cycle: 'day',   amount: 3,   checked: true },
+    { id: 5, name: '水费',                 cycle: 'month', amount: 20,  checked: true },
+    { id: 6, name: '电话费',               cycle: 'month', amount: 60,  checked: true },
+    { id: 7, name: 'AI 会员',              cycle: 'month', amount: 0,   checked: false },
+  ];
+}
+
+function defaultAiItems() {
+  return [
+    { name: '智谱',     amount: 79 },
+    { name: 'DeepSeek', amount: 80 },
+    { name: '豆包',     amount: 68 },
+    { name: 'GPT',      amount: 100 },
+  ];
+}
+
+function defaultSettings() {
+  return { survivalFund: 0, perMeat: 4, debtTotal: 1214, repaid: 0 };
+}
+
+function seedRecords() {
+  return [{
+    type: 'hunt',
+    date: '2026-12-08',
+    platform: PLATFORMS[0],
+    orders: 8,
+    meat: 32,
+    cost: 38.7,
+    firstTime: '21:15',
+    lastTime: '22:52',
+    insurance: '3568755007',
+    note: '',
+    repayAmount: 0,
+    voided: false,
+  }];
+}
+
+/* ========== 工具函数 ========== */
+function todayStr(d) {
+  const dt = d || new Date();
+  const y = dt.getFullYear();
+  const m = String(dt.getMonth() + 1).padStart(2, '0');
+  const day = String(dt.getDate()).padStart(2, '0');
+  return y + '-' + m + '-' + day;
+}
+function nowTimeStr() {
+  const dt = new Date();
+  const h = String(dt.getHours()).padStart(2, '0');
+  const mi = String(dt.getMinutes()).padStart(2, '0');
+  const s = String(dt.getSeconds()).padStart(2, '0');
+  return h + ':' + mi + ':' + s;
+}
+function num(v) {
+  const n = parseFloat(v);
+  return Number.isFinite(n) ? n : 0;
+}
+function r1(v) {
+  return Math.round((v + Number.EPSILON) * 10) / 10;
+}
+function money(v) {
+  return String(r1(v));
+}
+function ceilSafe(v) {
+  return Math.ceil(r1(v * 1000) / 1000);
+}
+function floorSafe(v) {
+  return Math.floor(r1(v * 1000) / 1000);
+}
+function esc(s) {
+  const map = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+  return String(s).replace(/[&<>"']/g, function (c) { return map[c]; });
+}
+
+let toastTimer = null;
+function toast(msg, danger) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.className = 'toast show' + (danger ? ' danger' : '');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(function () { el.className = 'toast'; }, 2200);
+}
+
+/* ========== 状态与持久化 ========== */
+let state = null;
+let testMode = false;
+let aiExpanded = false;
+let aiLocked = true;
+let draft = { platform: '', orders: '', firstTime: '', lastTime: '', insurance: '', date: todayStr() };
+
+function readLS(key, fallback) {
+  const raw = localStorage.getItem(key);
+  if (raw === null) return fallback;
+  try { return JSON.parse(raw); } catch (e) { return fallback; }
+}
+function persist(key, value) {
+  if (!testMode) localStorage.setItem(key, JSON.stringify(value));
+}
+
+function loadStateFromStorage() {
+  return {
+    records: readLS(KEYS.records, seedRecords()),
+    expenses: readLS(KEYS.expenses, defaultExpenses()),
+    aiItems: readLS(KEYS.aiItems, defaultAiItems()),
+    settings: readLS(KEYS.settings, defaultSettings()),
+  };
+}
+
+/* ========== 核心计算 ========== */
+function aiTotal() {
+  return state.aiItems.reduce(function (s, it) { return s + num(it.amount); }, 0);
+}
+function dayAmountOf(exp) {
+  if (exp.id === 7) return aiTotal() / 30;
+  return exp.cycle === 'day' ? num(exp.amount) : num(exp.amount) / 30;
+}
+function checkedTotal() {
+  return r1(state.expenses.filter(function (e) { return e.checked; })
+    .reduce(function (s, e) { return s + dayAmountOf(e); }, 0));
+}
+function cumulative() {
+  let days = 0, orders = 0, meat = 0;
+  state.records.forEach(function (r) {
+    if (r.type === 'hunt' && !r.voided) {
+      days++;
+      orders += num(r.orders);
+      meat += num(r.meat);
+    }
+  });
+  return { days: days, orders: orders, meat: r1(meat) };
+}
+
+/* ========== ② 开销清单渲染 ========== */
+function lockBtnHtml(lockid, icon) {
+  return '<button type="button" class="lockbtn" data-action="lock" data-lockid="' + lockid + '">' + icon + '</button>';
+}
+function renderAiBox() {
+  let h = '<div class="ai-box">';
+  state.aiItems.forEach(function (it, idx) {
+    h += '<div class="row ai-row">';
+    h += '<input type="text" class="ai-input" value="' + esc(it.name) + '" data-field="ai-name-' + idx + '"' + (aiLocked ? ' readonly' : '') + '>';
+    h += '<input type="number" min="0" step="1" class="ai-input narrow" value="' + num(it.amount) + '" data-field="ai-amount-' + idx + '"' + (aiLocked ? ' readonly' : '') + '> 元/月';
+    h += '<button type="button" class="mini danger" data-action="ai-del" data-idx="' + idx + '"' + (aiLocked ? ' disabled' : '') + '>删除</button>';
+    h += '</div>';
+  });
+  h += '<button type="button" class="mini" data-action="ai-add"' + (aiLocked ? ' disabled' : '') + '>＋ 新增子项（元/月）</button>';
+  h += '</div>';
+  return h;
+}
+function renderExpenses() {
+  const box = document.getElementById('expenseList');
+  let html = '';
+  state.expenses.forEach(function (e) {
+    html += '<div class="row exp-row">';
+    html += '<label class="chk"><input type="checkbox" data-action="toggle-check" data-id="' + e.id + '"' + (e.checked ? ' checked' : '') + '></label>';
+    html += '<div class="exp-main">';
+    html += '<div class="exp-name">' + e.id + '. ' + esc(e.name) + '</div>';
+    if (e.id === 7) {
+      const at = aiTotal();
+      html += '<div class="exp-meta">子项合计 ' + money(at) + ' 元/月（≈' + money(r1(at / 30)) + ' 元/天）</div>';
+      html += '<button type="button" class="mini" data-action="toggle-ai">' + (aiExpanded ? '收起 ▲' : '展开 AI 子清单 ▼') + '</button>';
+      html += lockBtnHtml('ai', aiLocked ? '🔒' : '🔓');
+    } else {
+      const unit = e.cycle === 'day' ? '元/天' : '元/月';
+      const day = e.cycle === 'day' ? num(e.amount) : r1(num(e.amount) / 30);
+      html += '<div class="exp-meta"><input type="number" min="0" step="0.1" value="' + num(e.amount) + '" data-field="exp-' + e.id + '" data-locktarget="exp-' + e.id + '" data-locked="1" readonly> ' + unit + '，折 ' + money(day) + ' 元/天</div>';
+      html += lockBtnHtml('exp-' + e.id, '🔒');
+    }
+    html += '</div></div>';
+    if (e.id === 7 && aiExpanded) html += renderAiBox();
+  });
+  box.innerHTML = html;
+  document.getElementById('costTotal').textContent = money(checkedTotal());
+}
+
+/* ========== ③ 计算区渲染 ========== */
+function syncDraftInputs() {
+  document.getElementById('inputOrders').value = draft.orders;
+  document.getElementById('inputFirst').value = draft.firstTime;
+  document.getElementById('inputLast').value = draft.lastTime;
+  document.getElementById('inputInsurance').value = draft.insurance;
+  document.getElementById('inputDate').value = draft.date;
+  document.querySelectorAll('#platformBar button').forEach(function (b) {
+    b.classList.toggle('active', b.dataset.name === draft.platform);
+  });
+}
+function renderCalc() {
+  const s = state.settings;
+  const orders = num(draft.orders);
+  const perMeat = num(s.perMeat);
+  const meat = r1(orders * perMeat);
+  const ct = checkedTotal();
+  const profit = r1(meat - ct);
+
+  document.getElementById('calcMeat').textContent = money(meat);
+  const pe = document.getElementById('calcProfit');
+  pe.textContent = money(profit);
+  pe.className = 'big ' + (profit < 0 ? 'red' : 'green');
+  document.getElementById('calcBreakeven').textContent = perMeat > 0 ? String(ceilSafe(ct / perMeat)) : '—';
+
+  const cum = cumulative();
+  document.getElementById('cumDays').textContent = cum.days;
+  document.getElementById('cumOrders').textContent = cum.orders;
+  document.getElementById('cumMeat').textContent = money(cum.meat);
+
+  document.getElementById('calcWindow').textContent = ct > 0 ? String(floorSafe(num(s.survivalFund) / ct)) : '—';
+  document.getElementById('debtRepaid').textContent = money(s.repaid);
+  document.getElementById('debtRemain').textContent = money(r1(num(s.debtTotal) - num(s.repaid)));
+
+  document.getElementById('inputSurvival').value = num(s.survivalFund);
+  document.getElementById('inputPerMeat').value = num(s.perMeat);
+  document.getElementById('inputDebt').value = num(s.debtTotal);
+  syncDraftInputs();
+}
+
+/* ========== ④ 历史流水渲染 ========== */
+function renderHistory() {
+  const box = document.getElementById('historyList');
+  let h = '';
+  state.records.forEach(function (r, idx) {
+    h += '<div class="hist-card' + (r.voided ? ' voided' : '') + '">';
+    if (r.type === 'hunt') {
+      const pl = r1(num(r.meat) - num(r.cost));
+      h += '<div class="hist-date">' + r.date + (r.voided ? '<span class="voidtag">已作废</span>' : '') + '</div>';
+      h += '<div>' + esc(r.platform) + '｜' + r.orders + ' 单</div>';
+      h += '<div>肉量 ' + money(r.meat) + ' 元｜当日消耗 ' + money(r.cost) + ' 元｜当日盈亏 <span class="' + (pl < 0 ? 'red' : 'green') + '">' + money(pl) + '</span> 元</div>';
+      h += '<div>首末单：' + esc(r.firstTime || '—') + '–' + esc(r.lastTime || '—') + '</div>';
+      h += '<div>保险单号：' + esc(r.insurance || '—') + '</div>';
+      if (r.note) h += '<div>备注：' + esc(r.note) + '</div>';
+      if (!r.voided) h += '<button type="button" class="mini danger" data-action="void" data-idx="' + idx + '">作废该行</button>';
+    } else {
+      h += '<div class="hist-date">' + r.date + (r.voided ? '<span class="voidtag">已作废</span>' : '') + '</div>';
+      h += '<div>—｜—｜—｜—｜—</div>';
+      h += '<div>备注：' + esc(r.note) + '</div>';
+      if (!r.voided) h += '<button type="button" class="mini danger" data-action="void" data-idx="' + idx + '">作废该行</button>';
+    }
+    h += '</div>';
+  });
+  box.innerHTML = h;
+}
+
+function renderAll() {
+  renderExpenses();
+  renderCalc();
+  renderHistory();
+}
+
+/* ========== 字段提交（锁定输入） ========== */
+function commitField(field, raw) {
+  const parts = field.split('-');
+  if (parts[0] === 'exp') {
+    const id = Number(parts[1]);
+    const e = state.expenses.find(function (x) { return x.id === id; });
+    e.amount = num(raw);
+    persist(KEYS.expenses, state.expenses);
+    renderAll();
+  } else if (parts[0] === 'ai') {
+    const idx = Number(parts[2]);
+    if (parts[1] === 'name') {
+      state.aiItems[idx].name = String(raw || '未命名');
+    } else {
+      state.aiItems[idx].amount = num(raw);
+    }
+    persist(KEYS.aiItems, state.aiItems);
+  } else if (field === 'survival') {
+    state.settings.survivalFund = num(raw);
+    persist(KEYS.settings, state.settings);
+    renderAll();
+  } else if (field === 'permeat') {
+    state.settings.perMeat = num(raw);
+    persist(KEYS.settings, state.settings);
+    renderAll();
+  } else if (field === 'debt') {
+    state.settings.debtTotal = num(raw);
+    persist(KEYS.settings, state.settings);
+    renderAll();
+  } else if (field === 'hunt-date') {
+    draft.date = raw;
+  }
+}
+
+/* ========== 锁交互 ========== */
+function toggleLock(lockid, btn) {
+  if (lockid === 'ai') {
+    aiLocked = !aiLocked;
+    if (!aiLocked) aiExpanded = true;
+    renderExpenses();
+    if (!aiLocked) {
+      const first = document.querySelector('.ai-input');
+      if (first) first.focus();
+    }
+    return;
+  }
+  const input = document.querySelector('[data-locktarget="' + lockid + '"]');
+  if (!input) return;
+  if (input.dataset.locked === '1') {
+    input.dataset.locked = '0';
+    input.removeAttribute('readonly');
+    btn.textContent = '🔓';
+    input.focus();
+  } else {
+    commitField(input.dataset.field, input.value);
+    input.dataset.locked = '1';
+    input.setAttribute('readonly', '');
+    btn.textContent = '🔒';
+  }
+}
+
+/* ========== 日结 ========== */
+function selectPlatform(name) {
+  draft.platform = name;
+  syncDraftInputs();
+}
+function dailyClose() {
+  if (testMode) { toast('测试模式不能日结', true); return; }
+  if (!draft.platform) { toast('请先选择猎场', true); return; }
+  const orders = num(draft.orders);
+  if (orders < 1) { toast('今日单数至少 1 单', true); return; }
+  const exists = state.records.some(function (r) {
+    return r.type === 'hunt' && !r.voided && r.date === draft.date;
+  });
+  if (exists && !window.confirm('今天已记过，确认再记一行？')) return;
+
+  const rec = {
+    type: 'hunt',
+    date: draft.date,
+    platform: draft.platform,
+    orders: orders,
+    meat: r1(orders * num(state.settings.perMeat)),
+    cost: checkedTotal(),
+    firstTime: draft.firstTime || '',
+    lastTime: draft.lastTime || '',
+    insurance: draft.insurance || '',
+    note: '',
+    repayAmount: 0,
+    voided: false,
+  };
+  state.records.push(rec);
+  persist(KEYS.records, state.records);
+  draft = { platform: '', orders: '', firstTime: '', lastTime: '', insurance: '', date: todayStr() };
+  renderAll();
+  toast('日结已归档');
+}
+
+/* ========== 债务还款 ========== */
+function repay() {
+  const input = document.getElementById('repayInput');
+  const amount = num(input.value);
+  const remain = r1(num(state.settings.debtTotal) - num(state.settings.repaid));
+  if (amount <= 0) { toast('请填写还款金额', true); return; }
+  if (amount > remain) { toast('还款不能超过剩余欠款', true); return; }
+
+  const rec = {
+    type: 'repay',
+    date: todayStr(),
+    platform: '', orders: 0, meat: 0, cost: 0,
+    firstTime: '', lastTime: '', insurance: '',
+    note: '还债 ' + money(amount) + ' 元',
+    repayAmount: amount,
+    voided: false,
+  };
+  state.records.push(rec);
+  state.settings.repaid = r1(num(state.settings.repaid) + amount);
+  persist(KEYS.records, state.records);
+  persist(KEYS.settings, state.settings);
+  input.value = '';
+  renderAll();
+  toast('还款已记');
+}
+
+/* ========== 作废 ========== */
+function voidRecord(idx) {
+  const r = state.records[idx];
+  if (!r || r.voided) return;
+  if (!window.confirm('确认作废该行？作废后行保留、累计剔除。')) return;
+  r.voided = true;
+  if (r.type === 'repay') {
+    state.settings.repaid = r1(num(state.settings.repaid) - num(r.repayAmount));
+    if (state.settings.repaid < 0) state.settings.repaid = 0;
+    persist(KEYS.settings, state.settings);
+  }
+  persist(KEYS.records, state.records);
+  renderAll();
+}
+
+/* ========== AI 增删 ========== */
+function addAi() {
+  if (aiLocked) return;
+  state.aiItems.push({ name: '新子项', amount: 0 });
+  persist(KEYS.aiItems, state.aiItems);
+  renderExpenses();
+}
+function delAi(idx) {
+  if (aiLocked) return;
+  state.aiItems.splice(idx, 1);
+  persist(KEYS.aiItems, state.aiItems);
+  renderExpenses();
+}
+
+/* ========== 测试模式 ========== */
+function toggleTestMode(on) {
+  testMode = on;
+  document.getElementById('testBanner').hidden = !on;
+  if (!on) {
+    state = loadStateFromStorage();
+    aiExpanded = false;
+    aiLocked = true;
+    draft = { platform: '', orders: '', firstTime: '', lastTime: '', insurance: '', date: todayStr() };
+    document.getElementById('repayInput').value = '';
+    renderAll();
+  }
+}
+
+/* ========== 导出 txt（读真实账面） ========== */
+function buildExportText() {
+  const records = readLS(KEYS.records, seedRecords());
+  const expenses = readLS(KEYS.expenses, defaultExpenses());
+  const aiItems = readLS(KEYS.aiItems, defaultAiItems());
+  const settings = readLS(KEYS.settings, defaultSettings());
+
+  const lines = [];
+  lines.push('虎账记录簿 备份');
+  lines.push('生成时间：' + todayStr() + ' ' + nowTimeStr());
+  lines.push('');
+  lines.push('【历史流水】');
+  records.forEach(function (r, i) {
+    if (r.type === 'hunt') {
+      const pl = r1(num(r.meat) - num(r.cost));
+      let line = (i + 1) + '. ' + r.date + ' ' + r.platform + ' ' + r.orders + ' 单';
+      line += ' 肉量 ' + money(r.meat) + ' 元';
+      line += ' 当日消耗 ' + money(r.cost) + ' 元';
+      line += ' 当日盈亏 ' + money(pl) + ' 元';
+      line += ' ' + (r.firstTime || '—') + '–' + (r.lastTime || '—') + ' ' + '保险单号 ' + (r.insurance || '—');
+      if (r.note) line += ' 备注：' + r.note;
+      if (r.voided) line += ' （已作废）';
+      lines.push(line);
+    } else {
+      let line = (i + 1) + '. ' + r.date + ' — — — — — — 备注：' + r.note;
+      if (r.voided) line += ' （已作废）';
+      lines.push(line);
+    }
+  });
+
+  lines.push('');
+  lines.push('【开销模板】（月额 ÷ 30 摊日；勾选才计入）');
+  expenses.forEach(function (e) {
+    if (e.id === 7) {
+      const at = aiItems.reduce(function (s, it) { return s + num(it.amount); }, 0);
+      lines.push('7. AI 会员 合计 ' + money(at) + ' 元/月（≈' + money(r1(at / 30)) + ' 元/天）' + (e.checked ? ' 已勾' : ' 未勾'));
+      aiItems.forEach(function (it) {
+        lines.push('    - ' + it.name + ' ' + money(it.amount) + ' 元/月（≈' + money(r1(num(it.amount) / 30)) + ' 元/天）');
+      });
+    } else {
+      const unit = e.cycle === 'day' ? '元/天' : '元/月';
+      const day = e.cycle === 'day' ? num(e.amount) : r1(num(e.amount) / 30);
+      lines.push(e.id + '. ' + e.name + ' ' + money(e.amount) + ' ' + unit + '（折 ' + money(day) + ' 元/天）' + (e.checked ? ' 已勾' : ' 未勾'));
+    }
+  });
+
+  const remain = r1(num(settings.debtTotal) - num(settings.repaid));
+  lines.push('');
+  lines.push('【设置】');
+  lines.push('生存资金：' + money(settings.survivalFund) + ' 元');
+  lines.push('每只肉量：' + money(settings.perMeat) + ' 元');
+  lines.push('债务总欠：' + money(settings.debtTotal) + ' 元 已还：' + money(settings.repaid) + ' 元 剩余：' + money(remain) + ' 元');
+
+  let days = 0, orders = 0, meat = 0;
+  records.forEach(function (r) {
+    if (r.type === 'hunt' && !r.voided) {
+      days++;
+      orders += num(r.orders);
+      meat += num(r.meat);
+    }
+  });
+  lines.push('');
+  lines.push('【累计】');
+  lines.push('出猎 ' + days + ' 天 / ' + orders + ' 单 / 肉量 ' + money(r1(meat)) + ' 元');
+
+  return lines.join('\n');
+}
+function exportTxt() {
+  const text = buildExportText();
+  const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = '虎账备份_' + todayStr() + '.txt';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+}
+
+/* ========== 事件绑定 ========== */
+function bindStatic() {
+  document.getElementById('testModeToggle').addEventListener('change', function (e) {
+    toggleTestMode(e.target.checked);
+  });
+
+  const draftMap = {
+    inputOrders: 'orders',
+    inputFirst: 'firstTime',
+    inputLast: 'lastTime',
+    inputInsurance: 'insurance',
+  };
+  Object.keys(draftMap).forEach(function (id) {
+    document.getElementById(id).addEventListener('input', function (e) {
+      draft[draftMap[id]] = e.target.value;
+      renderCalc();
+    });
+  });
+
+  document.addEventListener('click', function (ev) {
+    const t = ev.target;
+    if (t.tagName === 'INPUT' && t.dataset.locked === '1' && t.hasAttribute('readonly')) {
+      toast('已锁定：点锁修改');
+      return;
+    }
+    const actEl = t.closest('[data-action]');
+    if (!actEl) return;
+    const act = actEl.dataset.action;
+    if (act === 'platform') selectPlatform(actEl.dataset.name);
+    else if (act === 'daily-close') dailyClose();
+    else if (act === 'lock') toggleLock(actEl.dataset.lockid, actEl);
+    else if (act === 'toggle-ai') { aiExpanded = !aiExpanded; renderExpenses(); }
+    else if (act === 'ai-add') addAi();
+    else if (act === 'ai-del') delAi(Number(actEl.dataset.idx));
+    else if (act === 'repay') repay();
+    else if (act === 'export') exportTxt();
+    else if (act === 'void') voidRecord(Number(actEl.dataset.idx));
+  });
+
+  document.addEventListener('change', function (ev) {
+    const t = ev.target;
+    if (t.dataset.action === 'toggle-check') {
+      toggleCheck(Number(t.dataset.id), t.checked);
+    }
+  });
+
+  document.addEventListener('blur', function (ev) {
+    const input = ev.target;
+    if (!input.matches || !input.dataset) return;
+    if (input.dataset.locked === '0') {
+      const btn = document.querySelector('[data-lockid="' + input.dataset.locktarget + '"]');
+      commitField(input.dataset.field, input.value);
+      input.dataset.locked = '1';
+      input.setAttribute('readonly', '');
+      if (btn) btn.textContent = '🔒';
+    }
+    if (input.classList.contains('ai-input')) {
+      setTimeout(function () {
+        const focused = document.querySelector('.ai-input:focus');
+        if (!focused) {
+          aiLocked = true;
+          renderExpenses();
+        }
+      }, 0);
+    }
+  }, true);
+}
+
+function toggleCheck(id, checked) {
+  const e = state.expenses.find(function (x) { return x.id === id; });
+  e.checked = checked;
+  persist(KEYS.expenses, state.expenses);
+  renderAll();
+}
+
+/* ========== 启动 ========== */
+function init() {
+  const firstRun = localStorage.getItem(KEYS.records) === null;
+  state = loadStateFromStorage();
+  if (firstRun) {
+    persist(KEYS.records, state.records);
+    persist(KEYS.expenses, state.expenses);
+    persist(KEYS.aiItems, state.aiItems);
+    persist(KEYS.settings, state.settings);
+  }
+  bindStatic();
+  renderAll();
+}
+init();
+</script>
+
+<script>
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', function () {
+    navigator.serviceWorker.register('sw.js').catch(function () {});
+  });
+  let refreshing = false;
+  navigator.serviceWorker.addEventListener('controllerchange', function () {
+    if (!refreshing) {
+      refreshing = true;
+      window.location.reload();
+    }
+  });
+}
+</script>
+</body>
+</html>
