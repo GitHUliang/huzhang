@@ -380,7 +380,7 @@ function renderCalc() {
   document.getElementById('cumOrders').textContent = cum.orders;
   document.getElementById('cumMeat').textContent = money(cum.meat);
 
-  document.getElementById('calcWindow').textContent = ct > 0 ? String(floorSafe(num(s.survivalFund) / ct)) : '—';
+  document.getElementById('calcWindow').textContent = ct > 00 ? String(floorSafe(num(s.survivalFund) / ct)) : '—';
   document.getElementById('debtRepaid').textContent = money(s.repaid);
   document.getElementById('debtRemain').textContent = money(r1(num(s.debtTotal) - num(s.repaid)));
 
@@ -659,7 +659,8 @@ function buildExportText() {
 }
 function exportTxt() {
   const text = buildExportText();
-  const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+  // 开头加 UTF-8 BOM（小标签），让默认按 GBK 打开的查看器也能正确识别中文
+  const blob = new Blob(['\uFEFF' + text], { type: 'text/plain;charset=utf-8' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
