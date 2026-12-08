@@ -697,7 +697,7 @@ function downloadBlob(blob, filename) {
 function exportJson() {
   const text = JSON.stringify(buildJsonBackup(), null, 2);
   const blob = new Blob([text], { type: 'application/json;charset=utf-8' });
-  downloadBlob(blob, '虎账还原_' + todayStr() '.json');
+  downloadBlob(blob, '虎账还原_' + todayStr() + '.json');
 }
 function importJsonFile(file) {
   if (testMode) { toast('测试模式不能导入恢复', true); return; }
